@@ -966,6 +966,9 @@
             }
             return Object.assign({ number: idx + 1, numberInSurah: idx + 1 }, item);
           });
+          // Ignorer un pack local incomplet ou avec des versets vides
+          const hasValidText = ayahs.some(a => a && typeof a.text === "string" && a.text.trim().length > 0);
+          if (!hasValidText) continue;
           return {
             number: surahNum,
             name: surahObj.name || `سورة ${surahNum}`,
@@ -1287,50 +1290,35 @@ document.getElementById("selectEnv").value = state.env;
 
       if (hasBracketTags) {
         const mapClass = (code) => {
-          if (["m", "o", "p", "n"].includes(code)) return "tj-madd";
-          if (["g", "c", "f", "w", "a", "u"].includes(code)) return "tj-ghunna";
-          if (code === "i") return "tj-iqlab";
-          if (["q"].includes(code)) return "tj-qalqala";
-          if (["t"].includes(code)) return "tj-tafkhim";
-          if (["h", "s", "l"].includes(code)) return "tj-muet";
+          const c = String(code || "").toLowerCase();
+          if (["m", "o", "p", "n"].includes(c)) return "tj-madd";
+          if (["g", "c", "f", "w", "a", "u"].includes(c)) return "tj-ghunna";
+          if (c === "i") return "tj-iqlab";
+          if (["q"].includes(c)) return "tj-qalqala";
+          if (["t"].includes(c)) return "tj-tafkhim";
+          if (["h", "s", "l"].includes(c)) return "tj-muet";
           return "";
         };
-        return html.replace(/\[([a-z])(?::\d+)?\[([^\]]+)\]/g, (_, code, content) => {
-          const cls = mapClass(code);
-          return cls ? `<span class="${cls}">${content}</span>` : content;
-        });
+        for (let i = 0; i < 6; i++) {
+          const next = html.replace(/\[([a-z_]+)(?::\d+)?\[([^\[\]]+)\]/gi, (_, code, content) => {
+            const cls = mapClass(code);
+            return cls ? `<span class="${cls}">${content}</span>` : content;
+          });
+          if (next === html) break;
+          html = next;
+        }
+        return html.replace(/\[[a-z_]+(?::\d+)?\[/gi, "").replace(/\]/g, "");
       }
 
-      const tokens = html.split(/(\s+)/);
-      return tokens.map((tok, i) => {
-        if (!tok.trim()) return tok;
-        const nextTok = tokens[i + 2] || "";
-
-        if (/[\u0653\u0670]/.test(tok) || /\u0622/.test(tok)) {
-          const isLazim = /\u0651/.test(tok) && /\u0653/.test(tok);
-          return `<span class="${isLazim ? "tj-madd-6" : "tj-madd"}">${tok}</span>`;
-        }
-        if (rw === "warsh") {
-          if (/[\u0621\u0623\u0624\u0626][\u064E\u064F\u0650]?[\u0627\u0648\u064A]/.test(tok)) {
-            return `<span class="tj-madd">${tok}</span>`;
-          }
-          if (/^[\u0644]/.test(tok) && /[\u0635\u0637\u0638]/.test(tokens[i - 2] || "")) {
-            return `<span class="tj-tafkhim">${tok}</span>`;
-          }
-        }
-        if (rw === "qalun") {
-          if (/\u0645[\u064F\u0651]?[\u0648\u06E5]?$/.test(tok) && /^[\u0627\u0623\u0625\u0621]/.test(nextTok)) {
-            return `<span class="tj-ghunna">${tok}</span>`;
-          }
-        }
-        if (/[\u0646\u0645]\u0651/.test(tok)) return `<span class="tj-ghunna">${tok}</span>`;
-        if (/[\u0646\u064B\u064C\u064D]/.test(tok) && /^[\u0628]/.test(nextTok)) return `<span class="tj-iqlab">${tok}</span>`;
-        if (/[\u064B\u064C\u064D]/.test(tok)) return `<span class="tj-ghunna">${tok}</span>`;
-        if (/[\u0642\u0637\u0628\u062C\u062F]\u0652/.test(tok)) return `<span class="tj-qalqala">${tok}</span>`;
-        if (/[\u0635\u0636\u0637\u0638\u063A\u062E\u0642]/.test(tok)) return `<span class="tj-tafkhim">${tok}</span>`;
-        if (/[\u0671]/.test(tok)) return `<span class="tj-muet">${tok}</span>`;
-        return tok;
-      }).join("");
+      // Pour les textes sans balises (Warsh / Qalun), colorer uniquement les lettres concernées
+      // (et non le mot entier) afin de se rapprocher de l'affichage Tajwid Hafs.
+      let out = html;
+      out = out.replace(/\u0671/g, '<span class="tj-muet">\u0671</span>');
+      out = out.replace(/([\u0646\u0645]\u0651[\u064B-\u065F]*)/g, '<span class="tj-ghunna">$1</span>');
+      out = out.replace(/([\u0622\u0627\u0648\u064A]?[\u0653\u0670]+[\u064B-\u065F]*)/g, '<span class="tj-madd">$1</span>');
+      out = out.replace(/([\u0642\u0637\u0628\u062C\u062F]\u0652)/g, '<span class="tj-qalqala">$1</span>');
+      out = out.replace(/([\u0635\u0636\u0637\u0638\u063A\u062E\u0642][\u064B-\u0651]*)/g, '<span class="tj-tafkhim">$1</span>');
+      return out;
     }
 
     function populateReciters() {
