@@ -1301,65 +1301,35 @@ document.getElementById("selectEnv").value = state.env;
         });
       }
 
-      // Découpage par cluster de caractères (lettre de base + diacritiques/signes coraniques attachés)
-      // afin de ne colorer que les lettres/diacritiques ciblés et jamais des mots entiers.
-      const clusterRegex = /([\u0621-\u064A\u0671-\u0673](?:[\u064B-\u065F\u0670\u06D6-\u06ED\u0640])*|[\u0600-\u061F\u064B-\u065F\u0670\u06D6-\u06ED]+|.)/g;
-      const clusters = html.match(clusterRegex) || [];
+      const tokens = html.split(/(\s+)/);
+      return tokens.map((tok, i) => {
+        if (!tok.trim()) return tok;
+        const nextTok = tokens[i + 2] || "";
 
-      const isQuranicWordChar = (ch) => /[\u0621-\u064A\u0671-\u0673\u064B-\u065F\u0670\u06D6-\u06ED]/.test(ch);
-
-      return clusters.map((cl, i) => {
-        if (!cl || /^\s+$/.test(cl)) return cl;
-        const baseMatch = cl.match(/^[\u0621-\u064A\u0671-\u0673]/);
-        const base = baseMatch ? baseMatch[0] : "";
-
-        // Next non-space cluster for contextual rules (iqlab / qalun meem)
-        let nextCl = "";
-        for (let j = i + 1; j < clusters.length; j++) {
-          if (!/^\s+$/.test(clusters[j])) { nextCl = clusters[j]; break; }
+        if (/[\u0653\u0670]/.test(tok) || /\u0622/.test(tok)) {
+          const isLazim = /\u0651/.test(tok) && /\u0653/.test(tok);
+          return `<span class="${isLazim ? "tj-madd-6" : "tj-madd"}">${tok}</span>`;
         }
-        const nextBase = (nextCl.match(/^[\u0621-\u064A\u0671-\u0673]/) || [""])[0];
-
-        // 1. Hamza Wasl / lettres graphiques muettes (uniquement le cluster)
-        if (base === "\u0671") {
-          return `<span class="tj-muet">${cl}</span>`;
-        }
-
-        // 2. Maddah / Madd Lazim (uniquement le cluster portant maddah/alif khanjar/madda)
-        if (base === "\u0622" || /[\u0653\u0670]/.test(cl)) {
-          const isLazim = /\u0651/.test(cl) && /\u0653/.test(cl);
-          return `<span class="${isLazim ? "tj-madd-6" : "tj-madd"}">${cl}</span>`;
-        }
-
-        // 3. Ghunna / Iqlab sur Noon/Meem doublés ou Tanwin
-        if ((base === "\u0646" || base === "\u0645") && /\u0651/.test(cl)) {
-          return `<span class="tj-ghunna">${cl}</span>`;
-        }
-        if (/[\u064B-\u064D]/.test(cl)) {
-          if (base === "\u0646" && nextBase === "\u0628") {
-            return `<span class="tj-iqlab">${cl}</span>`;
+        if (rw === "warsh") {
+          if (/[\u0621\u0623\u0624\u0626][\u064E\u064F\u0650]?[\u0627\u0648\u064A]/.test(tok)) {
+            return `<span class="tj-madd">${tok}</span>`;
           }
-          return `<span class="tj-ghunna">${cl}</span>`;
+          if (/^[\u0644]/.test(tok) && /[\u0635\u0637\u0638]/.test(tokens[i - 2] || "")) {
+            return `<span class="tj-tafkhim">${tok}</span>`;
+          }
         }
-
-        // 4. Qalun meem al-jam' devant hamza
-        if (rw === "qalun" && base === "\u0645" && /[\u064F\u0651\u06E5]/.test(cl) && /[\u0627\u0623\u0625\u0621]/.test(nextBase)) {
-          return `<span class="tj-ghunna">${cl}</span>`;
+        if (rw === "qalun") {
+          if (/\u0645[\u064F\u0651]?[\u0648\u06E5]?$/.test(tok) && /^[\u0627\u0623\u0625\u0621]/.test(nextTok)) {
+            return `<span class="tj-ghunna">${tok}</span>`;
+          }
         }
-
-        // 5. Qalqala (uniquement la lettre qalqala portant sukūn)
-        if (/[\u0642\u0637\u0628\u062C\u062F]/.test(base) && /\u0652/.test(cl)) {
-          return `<span class="tj-qalqala">${cl}</span>`;
-        }
-
-        // 6. Tafkhim ciblé sur lettres d'Isti'la (sans colorer les mots voisins)
-        if (/[\u0635\u0636\u0637\u0638\u063A\u062E\u0642]/.test(base)) {
-          return `<span class="tj-tafkhim">${cl}</span>`;
-        }
-
-        // Sinon : garde l'encre normale (pas de coloration de mot entier)
-        if (!isQuranicWordChar(cl)) return cl;
-        return cl;
+        if (/[\u0646\u0645]\u0651/.test(tok)) return `<span class="tj-ghunna">${tok}</span>`;
+        if (/[\u0646\u064B\u064C\u064D]/.test(tok) && /^[\u0628]/.test(nextTok)) return `<span class="tj-iqlab">${tok}</span>`;
+        if (/[\u064B\u064C\u064D]/.test(tok)) return `<span class="tj-ghunna">${tok}</span>`;
+        if (/[\u0642\u0637\u0628\u062C\u062F]\u0652/.test(tok)) return `<span class="tj-qalqala">${tok}</span>`;
+        if (/[\u0635\u0636\u0637\u0638\u063A\u062E\u0642]/.test(tok)) return `<span class="tj-tafkhim">${tok}</span>`;
+        if (/[\u0671]/.test(tok)) return `<span class="tj-muet">${tok}</span>`;
+        return tok;
       }).join("");
     }
 
