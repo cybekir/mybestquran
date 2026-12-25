@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>My Best Quran – v1.1.40</title>
+  <title>My Best Quran – v1.1.51</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Scheherazade+New:wght@400;700&display=swap" rel="stylesheet" />
@@ -27,10 +27,10 @@
       --banner-sub: #5c5338;
       --ink: #1a1814;
 
-      --tj-madd: #dc2626;
-      --tj-ghunna: #16a34a;
+      --tj-madd: #e11d48;
+      --tj-ghunna: #15803d;
       --tj-qalqala: #0284c7;
-      --tj-tafkhim: #2563eb;
+      --tj-tafkhim: #1d4ed8;
       --tj-muet: #9ca3af;
       --tj-ikhfa: #d97706;
       --tj-idgham: #7c3aed;
@@ -559,6 +559,8 @@
       color: #fde68a;
     }
 
+
+    
   </style>
 </head>
 <body class="tajwid-on" data-env="emerald-parchment" data-mode="auto" data-ink="default">
@@ -571,7 +573,7 @@
   <header>
     <div class="app-top-banner" role="banner">
       <span class="app-name">My Best Quran</span>
-      <span class="app-ver">v1.1.40</span>
+      <span class="app-ver">v1.1.51</span>
     </div>
     <div class="riwayah-bar" role="tablist" aria-label="Choisir la riwayah">
       <button class="riwayah-tab active" data-riwayah="hafs"><span>Hafs</span></button>
@@ -1124,8 +1126,8 @@
 
     const RIWAYAH_CONFIG = {
       hafs: { label: "Hafs 'an 'Asim", edition: "quran-tajweed", tajwidSupported: true, note: "École active : Hafs 'an 'Asim — coloration Tajwid & audio verset par verset activés. Pincez à 2 doigts pour zoomer la police." },
-      warsh: { label: "Warsh 'an Nafi'", edition: "ar.warsh", tajwidSupported: true, note: "École active : Warsh 'an Nafi' (Maghreb) — catalogue élargi de récitants Warsh & multi-riwayahs." },
-      qalun: { label: "Qalun 'an Nafi'", edition: "ar.qaloon", tajwidSupported: true, note: "École active : Qalun 'an Nafi' (Ifriqiya) — catalogue élargi de récitants Qaloon & multi-riwayahs." }
+      warsh: { label: "Warsh 'an Nafi'", edition: "ar.warsh", tajwidSupported: true, note: "École active : Warsh 'an Nafi' (Maghreb) — coloration Tajwid visuelle active." },
+      qalun: { label: "Qalun 'an Nafi'", edition: "ar.qaloon", tajwidSupported: true, note: "École active : Qalun 'an Nafi' (Ifriqiya) — coloration Tajwid visuelle active." }
     };
 
     const TAFSIR_SCHOOLS = [
@@ -1186,6 +1188,7 @@
     }
 
     function applyAppearance() {
+      document.documentElement.dataset.mbqRiwayah = state.riwayah;
       const cfg = currentConfig();
       const effectiveTajwid = state.tajwidOn && cfg.tajwidSupported;
       document.documentElement.style.setProperty("--arabic-size", state.fontSize + "px");
@@ -1275,10 +1278,16 @@ document.getElementById("selectEnv").value = state.env;
             return cls ? `<span class="${cls}">${esc}</span>` : esc;
           }).join("");
         }
-        const rawImported = importedSegs.map(seg => String((seg && seg.text) || "")).join("");
+        let rawImported = importedSegs.map(seg => String((seg && seg.text) || "")).join("");
+        if (surahNum !== 1 && surahNum !== 9 && ayahNum === 1 && typeof stripLeadingBasmalaForce === "function") {
+          rawImported = stripLeadingBasmalaForce(rawImported);
+        }
         if (rawImported) return parseTajwidText(rawImported, rw);
       }
-      const raw = (ayahObj && (ayahObj.displayText || ayahObj.text)) || "";
+      let raw = (ayahObj && (ayahObj.displayText || ayahObj.text)) || "";
+      if (surahNum !== 1 && surahNum !== 9 && ayahNum === 1 && typeof stripLeadingBasmalaForce === "function") {
+        raw = stripLeadingBasmalaForce(raw);
+      }
       return parseTajwidText(raw, rw);
     }
 
@@ -1310,14 +1319,19 @@ document.getElementById("selectEnv").value = state.env;
         return html.replace(/\[[a-z_]+(?::\d+)?\[/gi, "").replace(/\]/g, "");
       }
 
-      // Pour les textes sans balises (Warsh / Qalun), colorer uniquement les lettres concernées
-      // (et non le mot entier) afin de se rapprocher de l'affichage Tajwid Hafs.
+      // Aide visuelle Tajwid pour les textes sans balises (Warsh / Qalun)
       let out = html;
+      // 1. Hamza Wasl / lettres muettes
       out = out.replace(/\u0671/g, '<span class="tj-muet">\u0671</span>');
-      out = out.replace(/([\u0646\u0645]\u0651[\u064B-\u065F]*)/g, '<span class="tj-ghunna">$1</span>');
-      out = out.replace(/([\u0622\u0627\u0648\u064A]?[\u0653\u0670]+[\u064B-\u065F]*)/g, '<span class="tj-madd">$1</span>');
-      out = out.replace(/([\u0642\u0637\u0628\u062C\u062F]\u0652)/g, '<span class="tj-qalqala">$1</span>');
-      out = out.replace(/([\u0635\u0636\u0637\u0638\u063A\u062E\u0642][\u064B-\u0651]*)/g, '<span class="tj-tafkhim">$1</span>');
+      // 2. Ghunna : Noon / Meem avec shadda
+      out = out.replace(/([\u0646\u0645]\u0651[\u064B-\u0650\u0652]*)/g, '<span class="tj-ghunna">$1</span>');
+      // 3. Madd long (madda ٓ) vs Madd court (alif khanjariya ٰ)
+      out = out.replace(/([\u0622\u0627\u0648\u064A\u0649]?\u0653[\u064B-\u065F]*)/g, '<span class="tj-madd-6">$1</span>');
+      out = out.replace(/(\u0670[\u064B-\u065F]*)/g, '<span class="tj-madd">$1</span>');
+      // 4. Qalqala : ق ط ب ج د avec soukoun (standard ْ ou rond ۟/ۡ)
+      out = out.replace(/([\u0642\u0637\u0628\u062C\u062F][\u0652\u06E1])/g, '<span class="tj-qalqala">$1</span>');
+      // 5. Tafkhim : lettres d'Isti'la (sans toucher celles déjà enveloppées dans un span)
+      out = out.replace(/(?<!<[^>]*)([\u0635\u0636\u0637\u0638\u063A\u062E\u0642][\u064B-\u0651\u0653\u0670]*)/g, '<span class="tj-tafkhim">$1</span>');
       return out;
     }
 
@@ -1433,14 +1447,33 @@ document.getElementById("selectEnv").value = state.env;
       return String(s || "")
         .replace(/\[[a-z](?::\d+)?\[([^\]]+)\]/g, "$1")
         .replace(/<[^>]+>/g, "")
-        // Retire BOM, caractères invisibles, bidi, espaces insécables
         .replace(/[\uFEFF\u200B-\u200F\u202A-\u202E\u2066-\u2069\u061C\u00A0]/g, "")
-        // Retire tous les signes coraniques, diacritiques, tatweel, alif khanjar, maddah
         .replace(/[\u0600-\u061F\u0640\u064B-\u065F\u0670\u06D6-\u06ED]/g, "")
-        // Unifie les alifs et ya
         .replace(/[\u0671\u0622\u0623\u0625\u0672\u0673]/g, "\u0627")
         .replace(/\u0649/g, "\u064A")
         .trim();
+    }
+
+    function stripBasmalaWords(str) {
+      const toks = [...String(str).matchAll(/\S+/g)];
+      const lettersOnly = (t) => {
+        let x = normalizeArabicForBasmala(String(t).replace(/^\[[a-z]\[/, ""));
+        x = x.replace(/[^\u0621-\u064A]/g, "");
+        return x.replace(/^(ال|ب)/, "");
+      };
+      const targets = ["سم", "له", "رحمن", "رحيم"];
+      let found = 0, last = -1;
+      for (let i = 0; i < toks.length && found < targets.length; i++) {
+        const c = lettersOnly(toks[i][0]);
+        if (!c) continue;
+        if (c === targets[found]) { found++; last = i; }
+        else break;
+      }
+      if (found < targets.length) return str;
+      const endIdx = toks[last].index + toks[last][0].length;
+      let rest = String(str).slice(endIdx).trim();
+      if (String(str).trimStart().startsWith("[x[")) rest = "[x[" + rest.replace(/\]$/, "") + "]";
+      return rest;
     }
 
     function stripLeadingBasmalaForce(rawText) {
@@ -1448,23 +1481,29 @@ document.getElementById("selectEnv").value = state.env;
       let s = String(rawText)
         .replace(/^[\uFEFF\u200B-\u200F\u202A-\u202E\u2066-\u2069\u061C\u00A0\s]+/, "")
         .trim();
-
-      // 1) Méthode directe : on découpe en gardant les séparateurs d'espaces (normaux ou insécables)
+      const rwNow = (document.documentElement.dataset.mbqRiwayah || (window.state && window.state.riwayah) || "").toLowerCase();
+      const sNow = parseInt(document.documentElement.dataset.mbqSurah || (window.state && window.state.surah) || "0", 10);
+      if ((rwNow === "warsh" || rwNow === "qalun") && sNow !== 1 && sNow !== 9) {
+        s = stripBasmalaWords(s);
+      }
+      if ((rwNow === "warsh" || rwNow === "qalun") && sNow !== 1 && sNow !== 9) {
+        const cleanedPrefix = s.replace(/^(?:\[[^\]]+\[)*[\u0620-\u064A\u0671-\u06D3\u064B-\u0670\u06D6-\u06ED\s\[\]]{10,95}?(?:\u0631\u0651?\u064E?\u062D\u0650\u064A\u0645[\u064B-\u0670\u06D6-\u06ED\]\s]*)/u, "").trim();
+        if (cleanedPrefix && cleanedPrefix.length >= 6 && cleanedPrefix !== s) {
+          s = cleanedPrefix;
+        }
+      }
       const tokens = s.split(/([\s\u00A0]+)/);
       const wordIdx = [];
       for (let i = 0; i < tokens.length; i++) {
         if (tokens[i].replace(/[\s\u00A0]/g, "").length > 0) wordIdx.push(i);
       }
-
       if (wordIdx.length > 4) {
         const nw = wordIdx.slice(0, 6).map((idx) => normalizeArabicForBasmala(tokens[idx]));
-        // Vérification stricte 4 premiers mots
         const is4WordBasmala =
           (nw[0].includes("بسم") || nw[0].endsWith("سم")) &&
           (nw[1].includes("الله") || nw[1].includes("الل") || nw[1].endsWith("لله")) &&
           (nw[2].includes("رحمن") || nw[2].includes("رحم")) &&
           (nw[3].includes("رحيم") || nw[3].includes("رحي"));
-
         if (is4WordBasmala) {
           let rem = tokens.slice(wordIdx[3] + 1).join("").trim();
           const openB = (rem.match(/\[/g) || []).length;
@@ -1472,8 +1511,6 @@ document.getElementById("selectEnv").value = state.env;
           if (openB > closeB) rem = rem + "]".repeat(openB - closeB);
           return rem;
         }
-
-        // Vérification de secours : trouver "رحيم" dans les 6 premiers mots si le premier mot commence par "بسم"
         if (nw[0].includes("بسم") || nw[0].endsWith("سم")) {
           for (let k = 2; k < nw.length; k++) {
             if (nw[k].includes("رحيم") || nw[k].includes("رحي")) {
@@ -1488,12 +1525,8 @@ document.getElementById("selectEnv").value = state.env;
           }
         }
       }
-
-      // 2) Dernier recours : si le texte normalisé commence par بسم الله الرحمن الرحيم
-      //    (même sans espace entre deux mots), on coupe à l'index de fin de الرحيم.
       const fullNorm = normalizeArabicForBasmala(s);
       if (fullNorm.startsWith("بسماللهالرحمنالرحيم") || fullNorm.startsWith("بسم الله الرحمن الرحيم")) {
-        // Avance dans la chaîne brute jusqu'à avoir consommé le dernier م de الرحيم
         let normCount = 0;
         const target = "بسماللهالرحمنالرحيم";
         let cutPos = 0;
@@ -1502,19 +1535,14 @@ document.getElementById("selectEnv").value = state.env;
           if (!ch) continue;
           if (ch === target[normCount]) {
             normCount++;
-            if (normCount >= target.length) {
-              cutPos = i + 1;
-              break;
-            }
+            if (normCount >= target.length) { cutPos = i + 1; break; }
           }
         }
         if (cutPos > 0) {
-          // Consomme les diacritiques et espaces qui suivent immédiatement le م
           let rem = s.slice(cutPos).replace(/^[\u0600-\u061F\u0640\u064B-\u065F\u0670\u06D6-\u06ED\s\u00A0]+/, "").trim();
           if (rem) return rem;
         }
       }
-
       return s;
     }
 
@@ -1595,7 +1623,11 @@ document.getElementById("selectEnv").value = state.env;
 
         document.getElementById("surahArabicName").textContent = data.name;
         document.getElementById("surahMeta").innerHTML = `<span>${data.englishName} (${data.numberOfAyahs} versets)</span>`;
-        document.getElementById("bismillahLine").style.display = (num === 9 || num === 1) ? "none" : "block";
+        const hideBismillah = (num === 9);
+        var _bismEl = document.getElementById("bismillahLine");
+        if (_bismEl) {
+          _bismEl.style.display = hideBismillah ? "none" : "block";
+        }
 
         const manualOverride = readManualSurahOverride(state.riwayah, num);
         state.currentAyahs = state.currentAyahs.map((a, idx) => {
@@ -1637,14 +1669,20 @@ document.getElementById("selectEnv").value = state.env;
         document.querySelectorAll(".ayah-span").forEach(span => span.addEventListener("click", () => openTafsir(parseInt(span.dataset.num, 10))));
         if (num !== 1 && num !== 9 && state.currentAyahs.length > 0) {
           const firstSpan = container.querySelector("#ayah-0");
-          if (firstSpan && !manualOverride && (state.riwayah === "qalun" || state.riwayah === "warsh")) {
+          if (firstSpan && !manualOverride) {
             const marker = firstSpan.querySelector(".ayah-marker");
             const markerHtml = marker ? marker.outerHTML : "";
             const markerText = marker ? (marker.textContent || "") : "";
             const rawDomText = (firstSpan.textContent || "").replace(markerText, "").trim();
-            const cleanedDomText = stripLeadingBasmalaForce(rawDomText);
+            let cleanedDomText = stripLeadingBasmalaForce(rawDomText);
+            if (cleanedDomText === rawDomText) {
+              const m = rawDomText.match(/^.*?\u0631\u0651?\u064e?\u062d\u0650\u064a\u0645[\u064B-\u065F\u0670\u06D6-\u06ED\s]*(.+)$/u);
+              if (m && m[1] && m[1].trim().length > 0 && rawDomText.indexOf("ب") === 0) {
+                cleanedDomText = m[1].trim();
+              }
+            }
             if (cleanedDomText && cleanedDomText !== rawDomText) {
-              firstSpan.innerHTML = `${parseTajwidText(cleanedDomText)}${markerHtml}`;
+              firstSpan.innerHTML = `${renderAyahTajwidHtml({ displayText: cleanedDomText, numberInSurah: 1 }, num, state.riwayah)}${markerHtml}`;
               if (state.currentAyahs[0]) {
                 state.currentAyahs[0].hadBismillahInAyah1 = true;
                 state.currentAyahs[0].displayText = cleanedDomText;
@@ -1713,7 +1751,7 @@ document.getElementById("selectEnv").value = state.env;
       
 
       const effectiveAudioCode = audioCode || (state.riwayah === "warsh" ? "ar.husary" : "");
-      const playBismillahFirst = (state.surah !== 1 && state.surah !== 9 && idx === 0 && (ayah.hadBismillahInAyah1 || state.riwayah === "qalun") && !state._bismillahPlayedForSurah);
+      const playBismillahFirst = (state.riwayah !== "warsh" && state.riwayah !== "qalun" && state.surah !== 1 && state.surah !== 9 && idx === 0 && ayah.hadBismillahInAyah1 && !state._bismillahPlayedForSurah);
       if (playBismillahFirst && effectiveAudioCode) {
         state._bismillahPlayedForSurah = true;
         raInfo.textContent = `${reciterObj.name} · Bismillah (${state.surah}:1)`;
@@ -2881,6 +2919,151 @@ document.getElementById("selectEnv").value = state.env;
   } else {
     injectImportPanel();
   }
+})();
+</script>
+
+
+<script>
+(function() {
+  // v1.1.51 : Coupe la Basmala collée au début du verset 1 (#ayah-0) pour Hafs, Warsh ET Qalun,
+  // et la place dans #bismillahLine (sauf sourates 1 et 9).
+  // Gère :
+  // - les éditions alquran.cloud (ar.warsh, ar.qaloon, quran-tajweed)
+  // - les variantes orthographiques Warsh/Qalun (الرّحمان / الرحمان / الرّحيم / ٱلرَّحْمَـٰنِ / اللّٰه / ٱللَّهِ)
+  // - les packs JSON importés / locaux
+
+  var DIACRITICS_RE = /[\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u0671\u0672\u0673\u200B-\u200F\u202A-\u202E\u2066-\u2069\u061C\uFEFF\u00A0]/g;
+
+  function normArabic(s) {
+    return String(s || "")
+      .replace(/<[^>]+>/g, "")
+      .replace(DIACRITICS_RE, "")
+      .replace(/[\u0622\u0623\u0625]/g, "\u0627")
+      .replace(/\u0649/g, "\u064A")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function closeOrphanSpans(str) {
+    var openSpans = (str.match(/<span\b[^>]*>/gi) || []).length;
+    var closeSpans = (str.match(/<\/span>/gi) || []).length;
+    if (closeSpans > openSpans) {
+      var diff = closeSpans - openSpans;
+      for (var i = 0; i < diff; i++) {
+        str = str.replace(/<\/span>/i, "");
+      }
+    }
+    return str;
+  }
+
+  function stripLeadingEmptySpans(str) {
+    return String(str || "")
+      .replace(/^(?:\s|<span[^>]*>(?:\s|&nbsp;|[\u200B-\u200F\uFEFF])*<\/span>)+/gi, "")
+      .trim();
+  }
+
+  function cutBasmalaFromHtml(htmlStr) {
+    if (!htmlStr) return { extracted: "", rest: htmlStr, matched: false };
+
+    // 1. Regex tolérante aux balises <span> Tajwid, diacritiques, alif khanjariya, madd, etc.
+    var flexRe = /^(?:\s|<[^>]*>|[\u064B-\u0673\u06D6-\u06ED\u200B-\u200F\u202A-\u202E\u2066-\u2069\u061C\uFEFF\u00A0])*ب(?:[\s\u00A0]|<[^>]*>|[\u064B-\u0673\u06D6-\u06ED\u200B-\u200F\u202A-\u202E\u2066-\u2069\u061C\uFEFF])*س(?:[\s\u00A0]|<[^>]*>|[\u064B-\u0673\u06D6-\u06ED\u200B-\u200F\u202A-\u202E\u2066-\u2069\u061C\uFEFF])*م[\s\S]{1,220}?ر(?:[\s\u064B-\u0673\u06D6-\u06ED\u200B-\u200F\u202A-\u202E\u2066-\u2069\u061C\uFEFF])*ح(?:[\s\u064B-\u0673\u06D6-\u06ED\u200B-\u200F\u202A-\u202E\u2066-\u2069\u061C\uFEFF])*ي(?:[\s\u064B-\u0673\u06D6-\u06ED\u200B-\u200F\u202A-\u202E\u2066-\u2069\u061C\uFEFF])*م(?:<[^>]*>|[\u064B-\u0673\u06D6-\u06ED\u200B-\u200F\u202A-\u202E\u2066-\u2069\u061C\uFEFF])*/;
+    var match = htmlStr.match(flexRe);
+    if (match) {
+      var cut = match[0].length;
+      var extracted = closeOrphanSpans(htmlStr.slice(0, cut)).trim();
+      var rest = stripLeadingEmptySpans(closeOrphanSpans(htmlStr.slice(cut)));
+      if (rest && normArabic(rest).length >= 1) {
+        return { extracted: extracted, rest: rest, matched: true };
+      }
+    }
+
+    // 2. Repli par mots si le texte Warsh/Qalun a une ponctuation ou un marqueur particulier
+    var plain = htmlStr.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    var nPlain = normArabic(plain);
+    if (nPlain.indexOf("بسم") === 0 && nPlain.indexOf("رحيم") !== -1) {
+      var words = htmlStr.split(/(\s+)/);
+      var nonSpace = [];
+      for (var i = 0; i < words.length; i++) {
+        if (normArabic(words[i]).length > 0) nonSpace.push(i);
+      }
+      for (var k = 2; k < Math.min(nonSpace.length - 1, 9); k++) {
+        var nw = normArabic(words[nonSpace[k]]);
+        if (nw.indexOf("رحيم") !== -1 || nw.indexOf("رحي") !== -1) {
+          var endIdx = nonSpace[k] + 1;
+          var ex2 = closeOrphanSpans(words.slice(0, endIdx).join("")).trim();
+          var rs2 = stripLeadingEmptySpans(closeOrphanSpans(words.slice(endIdx).join("")));
+          if (rs2 && normArabic(rs2).length >= 1) {
+            return { extracted: ex2, rest: rs2, matched: true };
+          }
+        }
+      }
+    }
+
+    return { extracted: "", rest: htmlStr, matched: false };
+  }
+
+  var isApplying = false;
+  function runV1150MoveBasmala() {
+    if (isApplying) return;
+    isApplying = true;
+    try {
+      var surah = parseInt(
+        (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.mbqSurah)
+        || (window.state && window.state.surah)
+        || "2",
+        10
+      );
+      var bism = document.getElementById("bismillahLine");
+      if (surah === 9 || surah === 1) {
+        if (bism) bism.style.display = "none";
+        return;
+      }
+
+      var qContainer = document.getElementById("quranContainer");
+      if (!qContainer) return;
+      var firstSpan = qContainer.querySelector("#ayah-0");
+      if (!firstSpan) return;
+
+      var marker = firstSpan.querySelector(".ayah-marker");
+      var markerHtml = marker ? marker.outerHTML : "";
+      if (marker) marker.remove();
+
+      var currentHtml = firstSpan.innerHTML;
+      var res = cutBasmalaFromHtml(currentHtml);
+
+      if (res.matched && res.extracted) {
+        if (bism) {
+          bism.innerHTML = res.extracted;
+          bism.style.display = "block";
+        }
+        firstSpan.innerHTML = res.rest + (markerHtml ? (" " + markerHtml) : "");
+      } else {
+        if (markerHtml) firstSpan.insertAdjacentHTML("beforeend", " " + markerHtml);
+        // Si l'API Warsh/Qalun ne préfixe pas la Basmala dans #ayah-0, garder une Basmala propre dans #bismillahLine
+        if (bism && (!bism.textContent || !bism.textContent.trim())) {
+          bism.textContent = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
+          bism.style.display = "block";
+        }
+      }
+    } finally {
+      isApplying = false;
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", runV1150MoveBasmala);
+  } else {
+    runV1150MoveBasmala();
+  }
+
+  var obs = new MutationObserver(function() {
+    if (isApplying) return;
+    obs.disconnect();
+    runV1150MoveBasmala();
+    var target = document.getElementById("quranContainer") || document.documentElement;
+    obs.observe(target, { childList: true, subtree: true });
+  });
+  obs.observe(document.getElementById("quranContainer") || document.documentElement, { childList: true, subtree: true });
 })();
 </script>
 
