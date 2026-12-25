@@ -226,7 +226,7 @@
     }
     .rosette { width: 34px; height: 34px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
     .surah-banner-title { text-align: center; color: var(--banner-title); }
-    .surah-banner-title .ar { font-family: "Scheherazade New", "Amiri", serif; font-size: 1.35rem; font-weight: 700; line-height: 1.25; }
+    .surah-banner-title .ar { font-family: "Scheherazade New", "Amiri", serif; font-size: 1.75rem; font-weight: 700; line-height: 1.25; }
     .surah-banner-title .fr {
       display: flex;
       flex-direction: column;
@@ -562,6 +562,7 @@
 
     
   </style>
+    <script>window.SURAH_NAMES_AR=["الفاتحة", "البقرة", "آل عمران", "النساء", "المائدة", "الأنعام", "الأعراف", "الأنفال", "التوبة", "يونس", "هود", "يوسف", "الرعد", "إبراهيم", "الحجر", "النحل", "الإسراء", "الكهف", "مريم", "طه", "الأنبياء", "الحج", "المؤمنون", "النور", "الفرقان", "الشعراء", "النمل", "القصص", "العنكبوت", "الروم", "لقمان", "السجدة", "الأحزاب", "سبأ", "فاطر", "يس", "الصافات", "ص", "الزمر", "غافر", "فصلت", "الشورى", "الزخرف", "الدخان", "الجاثية", "الأحقاف", "محمد", "الفتح", "الحجرات", "ق", "الذاريات", "الطور", "النجم", "القمر", "الرحمن", "الواقعة", "الحديد", "المجادلة", "الحشر", "الممتحنة", "الصف", "الجمعة", "المنافقون", "التغابن", "الطلاق", "التحريم", "الملك", "القلم", "الحاقة", "المعارج", "نوح", "الجن", "المزمل", "المدثر", "القيامة", "الإنسان", "المرسلات", "النبأ", "النازعات", "عبس", "التكوير", "الانفطار", "المطففين", "الانشقاق", "البروج", "الطارق", "الأعلى", "الغاشية", "الفجر", "البلد", "الشمس", "الليل", "الضحى", "الشرح", "التين", "العلق", "القدر", "البينة", "الزلزلة", "العاديات", "القارعة", "التكاثر", "العصر", "الهمزة", "الفيل", "قريش", "الماعون", "الكوثر", "الكافرون", "النصر", "المسد", "الإخلاص", "الفلق", "الناس"];</script>
 </head>
 <body class="tajwid-on" data-env="emerald-parchment" data-mode="auto" data-ink="default">
   <div id="mbqSplash" aria-live="polite">
@@ -583,7 +584,7 @@
 
     <div class="top-controls">
       <button class="pill-btn" id="btnSourates">Sourates</button>
-      <button class="pill-btn" id="btnReciters" title="Choisir un récitateur">🎙 Récitateurs</button>
+      <button class="pill-btn" id="btnReciters" title="Choisir un récitateur">Récitateurs</button>
       <button class="pill-btn" id="btnTafsirTop" title="Tafsir des grandes écoles">Tafsir</button>
       <button class="pill-btn" id="btnReadAloud" title="Lire / Pause le Coran">▶ Lire</button>
       <button class="pill-btn active" id="btnTajwidTop" title="Règles et coloration Tajwid">Tajwid</button> <button class="pill-btn" type="button" id="btnEditSurah" title="Modifier manuellement le texte de la sourate">Éditer</button>
@@ -973,7 +974,7 @@
           if (!hasValidText) continue;
           return {
             number: surahNum,
-            name: surahObj.name || `سورة ${surahNum}`,
+            name: surahObj.name || (window.SURAH_NAMES_AR && window.SURAH_NAMES_AR[surahNum-1]) || `سورة ${surahNum}`,
             englishName: surahObj.englishName || `Surah ${surahNum}`,
             numberOfAyahs: ayahs.length,
             ayahs
@@ -1822,7 +1823,7 @@ document.getElementById("selectEnv").value = state.env;
     audioEl.addEventListener("ended", () => {
       if (!state.reading) return;
       const reciterObj = getReciterObj(currentReciterId());
-      if (reciterObj.mp3quranServer) { stopReadAloud(); return; }
+      if (reciterObj.mp3quranServer && !(reciterObj.audio && reciterObj.audio[state.riwayah])) { stopReadAloud(); return; }
       if (state.readIndex === 0 && state._bismillahPlayedForSurah && audioEl.src.endsWith("/1.mp3") && state.surah !== 1) {
         playAyahAtIndex(0);
       } else if (state.readIndex + 1 < state.currentAyahs.length) {
@@ -3014,7 +3015,7 @@ document.getElementById("selectEnv").value = state.env;
         10
       );
       var bism = document.getElementById("bismillahLine");
-      if (surah === 9 || surah === 1) {
+      if (surah === 9) {
         if (bism) bism.style.display = "none";
         return;
       }
