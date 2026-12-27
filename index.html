@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>My Best Quran – v1.1.53</title>
+  <title>My Best Quran – v1.1.56</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Scheherazade+New:wght@400;700&display=swap" rel="stylesheet" />
@@ -574,7 +574,7 @@
   <header>
     <div class="app-top-banner" role="banner">
       <span class="app-name">My Best Quran</span>
-      <span class="app-ver">v1.1.53</span>
+      <span class="app-ver">v1.1.56</span>
       <div id="warshNote" style="display:none;font-size:12px;color:#f5c26b;margin-top:2px;">Tajwid à vérifier</div>
       <button id="pdfBtn" class="pill-btn" style="display:none;margin-top:6px;">Mushaf PDF</button>
     </div>
@@ -2928,7 +2928,7 @@ document.getElementById("selectEnv").value = state.env;
 
 <script>
 (function() {
-  // v1.1.53 : Coupe la Basmala collée au début du verset 1 (#ayah-0) pour Hafs, Warsh ET Qalun,
+  // v1.1.56 : Coupe la Basmala collée au début du verset 1 (#ayah-0) pour Hafs, Warsh ET Qalun,
   // et la place dans #bismillahLine (sauf sourates 1 et 9).
   // Gère :
   // - les éditions alquran.cloud (ar.warsh, ar.qaloon, quran-tajweed)
@@ -3085,7 +3085,9 @@ document.getElementById("selectEnv").value = state.env;
 <div id="pdfOverlay" style="display:none;position:fixed;inset:0;z-index:200;background:#0b1410;color:#e8f6f1;flex-direction:column;">
   <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #1f3d35;">
     <strong id="pdfTitle" style="flex:1;font-size:15px;">Mushaf PDF</strong>
-    <button id="pdfDl" class="pill-btn">Télécharger</button>
+    <button id="pdfGet" class="pill-btn" style="display:none;">Télécharger</button>
+    <button id="pdfDl" class="pill-btn">Importer un PDF</button>
+    <input id="pdfFile" type="file" accept="application/pdf,.pdf" style="display:none;">
     <button id="pdfClose" class="pill-btn">Fermer</button>
   </div>
   <div id="pdfStatus" style="font-size:12px;padding:4px 10px;color:#9fd8c8;"></div>
@@ -3095,8 +3097,8 @@ document.getElementById("selectEnv").value = state.env;
 <script>
 (function(){
   var SRC={
-    warsh:'https://cors.archive.org/download/coran-warsh/Coran-warsh.pdf',
-    qalun:'https://cors.archive.org/download/coran-qaloon_202612/Coran-qaloon.pdf'
+    warsh:'https://github.com/cybekir/mybestquran/releases/download/v1.1.54/Coran-warsh.pdf',
+    qalun:'https://github.com/cybekir/mybestquran/releases/download/v1.1.56/Coran-qaloon.pdf'
   };
   var LIB='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
   var WORKER='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -3172,16 +3174,34 @@ document.getElementById("selectEnv").value = state.env;
   function open(){
     curRiw=activeRiw(); if(!SRC[curRiw]) return;
     title.textContent='Mushaf PDF — '+(curRiw==='warsh'?'Warsh':'Qalun');
+    getBtn.style.display=SRC[curRiw]?'inline-block':'none';
     ov.style.display='flex'; sc.innerHTML=''; setStatus('Chargement…');
     getBlob(curRiw).then(function(b){
-      if(b){ dl.textContent='Mettre à jour'; return render(curRiw,b); }
-      dl.textContent='Télécharger';
-      setStatus('Pas encore téléchargé. Appuyez sur « Télécharger ».');
+      if(b){ dl.textContent='Changer le PDF'; return render(curRiw,b); }
+      dl.textContent='Importer un PDF';
+      setStatus('Aucun PDF enregistré. Téléchargez le PDF avec votre navigateur, puis appuyez sur « Importer un PDF » et choisissez le fichier.');
     }).catch(function(e){setStatus('Erreur : '+e.message);});
   }
-  dl.addEventListener('click',function(){
+  var getBtn=document.getElementById('pdfGet');
+  function download(riw){
+    setStatus('Téléchargement en cours…');
+    return fetch(SRC[riw]).then(function(r){
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      return r.blob();
+    }).then(function(b){ setStatus('Enregistrement…'); return putBlob(riw,new Blob([b],{type:'application/pdf'})).then(function(){return b;}); });
+  }
+  getBtn.addEventListener('click',function(){
     if(!SRC[curRiw]) return;
     download(curRiw).then(function(b){return render(curRiw,b);})
+      .catch(function(e){setStatus('Téléchargement impossible ('+e.message+'). Utilisez « Importer un PDF ».');});
+  });
+  var fileIn=document.getElementById('pdfFile');
+  dl.addEventListener('click',function(){ if(SRC[curRiw]) fileIn.click(); });
+  fileIn.addEventListener('change',function(){
+    var f=fileIn.files&&fileIn.files[0]; fileIn.value='';
+    if(!f||!SRC[curRiw]) return;
+    setStatus('Enregistrement du fichier…');
+    putBlob(curRiw,f).then(function(){return render(curRiw,f);})
       .catch(function(e){setStatus('Erreur : '+e.message);});
   });
   document.getElementById('pdfClose').addEventListener('click',function(){ov.style.display='none';});
