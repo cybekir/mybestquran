@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>My Best Quran – v1.1.51</title>
+  <title>My Best Quran – v1.1.53</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Scheherazade+New:wght@400;700&display=swap" rel="stylesheet" />
@@ -574,7 +574,9 @@
   <header>
     <div class="app-top-banner" role="banner">
       <span class="app-name">My Best Quran</span>
-      <span class="app-ver">v1.1.51</span>
+      <span class="app-ver">v1.1.53</span>
+      <div id="warshNote" style="display:none;font-size:12px;color:#f5c26b;margin-top:2px;">Tajwid à vérifier</div>
+      <button id="pdfBtn" class="pill-btn" style="display:none;margin-top:6px;">Mushaf PDF</button>
     </div>
     <div class="riwayah-bar" role="tablist" aria-label="Choisir la riwayah">
       <button class="riwayah-tab active" data-riwayah="hafs"><span>Hafs</span></button>
@@ -2926,7 +2928,7 @@ document.getElementById("selectEnv").value = state.env;
 
 <script>
 (function() {
-  // v1.1.51 : Coupe la Basmala collée au début du verset 1 (#ayah-0) pour Hafs, Warsh ET Qalun,
+  // v1.1.53 : Coupe la Basmala collée au début du verset 1 (#ayah-0) pour Hafs, Warsh ET Qalun,
   // et la place dans #bismillahLine (sauf sourates 1 et 9).
   // Gère :
   // - les éditions alquran.cloud (ar.warsh, ar.qaloon, quran-tajweed)
@@ -3068,5 +3070,127 @@ document.getElementById("selectEnv").value = state.env;
 })();
 </script>
 
+<script>
+(function(){
+  function syncWarshNote(){
+    var a=document.querySelector('.riwayah-tab.active');
+    var n=document.getElementById('warshNote');
+    if(n && a){ n.style.display = (a.dataset.riwayah==='warsh' || a.dataset.riwayah==='qalun') ? 'block' : 'none'; }
+  }
+  setInterval(syncWarshNote, 300);
+  syncWarshNote();
+})();
+</script>
+
+<div id="pdfOverlay" style="display:none;position:fixed;inset:0;z-index:200;background:#0b1410;color:#e8f6f1;flex-direction:column;">
+  <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #1f3d35;">
+    <strong id="pdfTitle" style="flex:1;font-size:15px;">Mushaf PDF</strong>
+    <button id="pdfDl" class="pill-btn">Télécharger</button>
+    <button id="pdfClose" class="pill-btn">Fermer</button>
+  </div>
+  <div id="pdfStatus" style="font-size:12px;padding:4px 10px;color:#9fd8c8;"></div>
+  <div id="pdfScroll" style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:8px;background:#111c18;"></div>
+</div>
+
+<script>
+(function(){
+  var SRC={
+    warsh:'https://cors.archive.org/download/coran-warsh/Coran-warsh.pdf',
+    qalun:'https://cors.archive.org/download/coran-qaloon_202612/Coran-qaloon.pdf'
+  };
+  var LIB='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  var WORKER='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  var btn=document.getElementById('pdfBtn'), ov=document.getElementById('pdfOverlay');
+  var st=document.getElementById('pdfStatus'), sc=document.getElementById('pdfScroll');
+  var dl=document.getElementById('pdfDl'), title=document.getElementById('pdfTitle');
+  var curRiw=null, doc=null, io=null;
+  function activeRiw(){var a=document.querySelector('.riwayah-tab.active');return a?a.dataset.riwayah:null;}
+  function setStatus(t){st.textContent=t||'';}
+  function db(){return new Promise(function(res,rej){var r=indexedDB.open('mushafPdf',1);
+    r.onupgradeneeded=function(){r.result.createObjectStore('files');};
+    r.onsuccess=function(){res(r.result);}; r.onerror=function(){rej(r.error);};});}
+  function getBlob(k){return db().then(function(d){return new Promise(function(res,rej){
+    var q=d.transaction('files').objectStore('files').get(k);
+    q.onsuccess=function(){res(q.result||null);}; q.onerror=function(){rej(q.error);};});});}
+  function putBlob(k,b){return db().then(function(d){return new Promise(function(res,rej){
+    var t=d.transaction('files','readwrite'); t.objectStore('files').put(b,k);
+    t.oncomplete=function(){res();}; t.onerror=function(){rej(t.error);};});});}
+  function loadLib(){return new Promise(function(res,rej){
+    if(window.pdfjsLib){res();return;}
+    var s=document.createElement('script'); s.src=LIB;
+    s.onload=function(){window.pdfjsLib.GlobalWorkerOptions.workerSrc=WORKER; res();};
+    s.onerror=function(){rej(new Error('pdf.js non chargé (connexion ?)'));};
+    document.head.appendChild(s);});}
+  function download(riw){
+    setStatus('Téléchargement en cours…');
+    return fetch(SRC[riw]).then(function(r){
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      var total=parseInt(r.headers.get('content-length')||'0',10);
+      if(!r.body||!total) return r.blob();
+      var reader=r.body.getReader(), parts=[], got=0;
+      function pump(){return reader.read().then(function(x){
+        if(x.done) return;
+        parts.push(x.value); got+=x.value.length;
+        setStatus('Téléchargement : '+Math.round(got*100/total)+' %');
+        return pump();});}
+      return pump().then(function(){return new Blob(parts,{type:'application/pdf'});});
+    }).then(function(b){return putBlob(riw,b).then(function(){return b;});});
+  }
+  function render(riw,blob){
+    return loadLib().then(function(){return blob.arrayBuffer();}).then(function(buf){
+      return window.pdfjsLib.getDocument({data:buf}).promise;
+    }).then(function(pdf){
+      doc=pdf; sc.innerHTML=''; setStatus(pdf.numPages+' pages');
+      return pdf.getPage(1).then(function(p1){
+        var vp=p1.getViewport({scale:1});
+        var w=Math.min(sc.clientWidth-16, 760);
+        var scale=w/vp.width, h=vp.height*scale;
+        var slots=[];
+        for(var i=1;i<=pdf.numPages;i++){
+          var d=document.createElement('div'); d.dataset.n=i;
+          d.style.cssText='width:'+w+'px;height:'+h+'px;margin:0 auto 8px;background:#fff;';
+          sc.appendChild(d); slots.push(d);
+        }
+        if(io) io.disconnect();
+        io=new IntersectionObserver(function(entries){
+          entries.forEach(function(e){
+            if(!e.isIntersecting) return;
+            var d=e.target; if(d.dataset.done) return; d.dataset.done='1';
+            pdf.getPage(parseInt(d.dataset.n,10)).then(function(pg){
+              var v=pg.getViewport({scale:scale*(window.devicePixelRatio||1)});
+              var c=document.createElement('canvas'); c.width=v.width; c.height=v.height;
+              c.style.width=w+'px'; c.style.height=h+'px';
+              d.appendChild(c);
+              return pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise;
+            });
+          });
+        },{root:sc,rootMargin:'400px 0px'});
+        slots.forEach(function(d){io.observe(d);});
+      });
+    });
+  }
+  function open(){
+    curRiw=activeRiw(); if(!SRC[curRiw]) return;
+    title.textContent='Mushaf PDF — '+(curRiw==='warsh'?'Warsh':'Qalun');
+    ov.style.display='flex'; sc.innerHTML=''; setStatus('Chargement…');
+    getBlob(curRiw).then(function(b){
+      if(b){ dl.textContent='Mettre à jour'; return render(curRiw,b); }
+      dl.textContent='Télécharger';
+      setStatus('Pas encore téléchargé. Appuyez sur « Télécharger ».');
+    }).catch(function(e){setStatus('Erreur : '+e.message);});
+  }
+  dl.addEventListener('click',function(){
+    if(!SRC[curRiw]) return;
+    download(curRiw).then(function(b){return render(curRiw,b);})
+      .catch(function(e){setStatus('Erreur : '+e.message);});
+  });
+  document.getElementById('pdfClose').addEventListener('click',function(){ov.style.display='none';});
+  btn.addEventListener('click',open);
+  setInterval(function(){
+    var r=activeRiw();
+    btn.style.display=(r==='warsh'||r==='qalun')?'inline-block':'none';
+  },300);
+})();
+</script>
 </body>
 </html>
